@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESE Tracker — Automated Tests</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #090d16; color: #e2e8f0; padding: 20px; max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 1.3rem; margin-bottom: 12px; }
+    .summary { padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-weight: 700; }
+    .summary.pass { background: rgba(16, 185, 129, 0.15); border: 1px solid #10b981; color: #34d399; }
+    .summary.fail { background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; color: #f87171; }
+    .case { padding: 8px 12px; border-radius: 8px; margin-bottom: 6px; background: #111827; border: 1px solid #1f2937; font-size: 0.92rem; }
+    .case.pass { border-left: 4px solid #10b981; }
+    .case.fail { border-left: 4px solid #ef4444; color: #fca5a5; }
+  </style>
+</head>
+<body>
+  <h1>ESE Tracker — Automated Unit Tests</h1>
+  <div id="summary" class="summary">Running...</div>
+  <div id="results"></div>
+
+  <script src="../js/streak.js"></script>
+  <script src="../js/storage.js"></script>
+  <script>
+    (function () {
+      const S = window.ESEStreak;
+      const Store = window.ESEStorage;
+      const resultsEl = document.getElementById('results');
+      const summaryEl = document.getElementById('summary');
+      let passed = 0;
+      let failed = 0;
+
+      function assertEqual(actual, expected, message) {
+        if (actual !== expected) {
+          throw new Error(message + ' — expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));
+        }
+      }
+
+      function assertTrue(cond, message) {
+        if (!cond) {
+          throw new Error(message || 'Expected condition to be true');
+        }
+      }
+
+      function test(name, fn) {
+        const div = document.createElement('div');
+        try {
+          fn();
+          passed++;
+          div.className = 'case pass';
+          div.textContent = 'PASS: ' + name;
+        } catch (err) {
+          failed++;
+          div.className = 'case fail';
+          div.textContent = 'FAIL: ' + name + ' -> ' + err.message;
+        }
+        resultsEl.appendChild(div);
+      }
+
+      // 1. Local date formatting (never UTC)
+      test('toLocalDateKey uses device local date (even near midnight)', function () {
+        const lateNight = new Date(2027, 0, 5, 23, 59, 0);
+        const earlyMorning = new Date(2027, 0, 5, 0, 1, 0);
+        assertEqual(S.toLocalDateKey(lateNight), '2027-01-05', 'Late night local');
+        assertEqual(S.toLocalDateKey(earlyMorning), '2027-01-05', 'Early morning local');
+      });
+
+      // 2. Qualifying day: 20+ minutes OR 3+ questions
+      test('Day qualifies at 20+ minutes OR 3+ questions', function () {
+        assertTrue(S.isDayQualified({ seconds: 20 * 60, questions: 0 }), '20 mins qualifies');
+        assertTrue(S.isDayQualified({ seconds: 19 * 60 + 59, questions: 3 }), '3 questions qualifies');
+        assertTrue(!S.isDayQualified({ seconds: 19 * 60, questions: 2 }), '19m and 2Q does not qualify');
+        assertTrue(!S.isDayQualified({ seconds: 0, questions: 0, done: true }), 'Done alone without 20m or 3Q does not qualify');
+      });
+
+      // 3. Today grace rule
+      test('Today does not break streak before today ends', function () {
+        const res = S.calculateStreaks({
+          todayKey: '2027-01-05', // Tuesday
+          settings: { restDays: [6] },
+          logs: {
+            '2027-01-03': { seconds: 1800, questions: 0 }, // Sun
+            '2027-01-04': { seconds: 0, questions: 4 }     // Mon
+          }
+        });
+        assertEqual(res.currentStreak, 2, 'Current streak stays 2 while today is open');
+        assertEqual(res.longestStreak, 2, 'Longest streak is 2');
+      });
+
+      // 4. Rest day (Saturday default) neither adds nor breaks streak
+      test('Saturday rest day neither adds to nor breaks streak', function () {
+        // 2027-01-01 Fri (Q), 2027-01-02 Sat (Rest, even if 0 or 30m), 2027-01-03 Sun (Q)
+        const res = S.calculateStreaks({
+          todayKey: '2027-01-03',
+          settings: { restDays: [6] },
+          logs: {
+            '2027-01-01': { seconds: 1500, questions: 0 },
+            '2027-01-02': { seconds: 1800, questions: 5 },
+            '2027-01-03': { seconds: 1200, questions: 0 }
+          }
+        });
+        assertEqual(res.currentStreak, 2, 'Streak across Sat rest = 2 (Fri + Sun)');
+      });
+
+      // 5. Editable rest day (e.g. Sunday = 0 instead of Saturday = 6)
+      test('Editable rest day works when changed to Sunday', function () {
+        const res = S.calculateStreaks({
+          todayKey: '2027-01-04', // Mon
+          settings: { restDays: [0] }, // Sunday rest
+          logs: {
+            '2027-01-02': { seconds: 1500, questions: 0 }, // Sat (now active)
+            '2027-01-03': { seconds: 0, questions: 0 },    // Sun (rest)
+            '2027-01-04': { seconds: 1200, questions: 0 }  // Mon (active)
+          }
+        });
+        assertEqual(res.currentStreak, 2, 'Sat + Mon across Sun rest = 2');
+      });
+
+      // 6. Missing a non-rest day resets current streak, keeps longest streak
+      test('Missing a non-rest past day resets current streak and preserves longest', function () {
+        const res = S.calculateStreaks({
+          todayKey: '2027-01-08', // Fri
+          settings: { restDays: [6] },
+          storedLongestStreak: 0,
+          logs: {
+            '2027-01-03': { seconds: 1500, questions: 0 }, // Sun
+            '2027-01-04': { seconds: 1500, questions: 0 }, // Mon
+            '2027-01-05': { seconds: 1500, questions: 0 }, // Tue (3-day run)
+            '2027-01-06': { seconds: 300, questions: 1 },  // Wed MISSED
+            '2027-01-07': { seconds: 1500, questions: 0 }, // Thu
+            '2027-01-08': { seconds: 1500, questions: 0 }  // Fri
+          }
+        });
+        assertEqual(res.currentStreak, 2, 'Current streak reset to 2 (Thu + Fri)');
+        assertEqual(res.longestStreak, 3, 'Longest streak kept at 3');
+      });
+
+      // 7. Logging window: today and yesterday only, never 2 days ago or tomorrow
+      test('Allow logging today and yesterday only, no earlier', function () {
+        assertTrue(S.canLogDate('2027-01-10', '2027-01-10'), 'Today allowed');
+        assertTrue(S.canLogDate('2027-01-09', '2027-01-10'), 'Yesterday allowed');
+        assertTrue(!S.canLogDate('2027-01-08', '2027-01-10'), 'Two days ago blocked');
+        assertTrue(!S.canLogDate('2027-01-11', '2027-01-10'), 'Tomorrow blocked');
+      });
+
+      // 8. Year boundary local date check (Dec 31, 2026 <-> Jan 1, 2027)
+      test('Logging window works across Dec 31 -> Jan 1 year boundary', function () {
+        assertTrue(S.canLogDate('2026-12-31', '2027-01-01'), 'Dec 31 is yesterday of Jan 1');
+        assertTrue(!S.canLogDate('2026-12-30', '2027-01-01'), 'Dec 30 is too old on Jan 1');
+      });
+
+      // 9. Backup export/import preserves logs, timer sessions, and longestStreak
+      test('Backup export and import preserves all study time logs and streaks', function () {
+        const sample = Store.createDefaultData();
+        sample.longestStreak = 7;
+        sample.logs['2027-01-01'] = { seconds: 1500, questions: 4, done: true };
+        sample.timerSessions.push({ id: 's1', date: '2027-01-01', topic: 'KCL', durationSeconds: 1500 });
+        const exported = Store.exportBackupJson(sample);
+        const restored = Store.parseBackupJson(exported);
+        assertEqual(restored.longestStreak, 7, 'longestStreak preserved');
+        assertEqual(restored.logs['2027-01-01'].seconds, 1500, 'study seconds preserved');
+        assertEqual(restored.timerSessions.length, 1, 'timerSessions preserved');
+      });
+
+      // 10. Preloaded Jan 2027 plan matches specification
+      test('Preloaded Jan 1-14 2027 plan and 12 syllabus subjects exist', function () {
+        const defaults = Store.createDefaultData();
+        assertEqual(defaults.plan.length, 14, '14 plan items for Jan 1-14 2027');
+        assertEqual(defaults.plan[0].date, '2027-01-01', 'Starts Jan 1');
+        assertEqual(defaults.plan[0].topic, "Ohm's law, KCL, KVL", 'Jan 1 topic');
+        assertEqual(defaults.plan[0].time, '9:00-10:30', 'Jan 1 time');
+        assertTrue(defaults.plan[1].isRest, 'Jan 2 is Rest');
+        assertTrue(defaults.plan[8].isRest, 'Jan 9 is Rest');
+        assertEqual(defaults.plan[13].topic, 'Self test', 'Jan 14 topic');
+        assertEqual(defaults.syllabus.length, 12, '12 syllabus subjects');
+      });
+
+      summaryEl.textContent = passed + ' passed, ' + failed + ' failed';
+      summaryEl.className = 'summary ' + (failed === 0 ? 'pass' : 'fail');
+      window.__ESE_TEST_SUMMARY = { passed: passed, failed: failed };
+    })();
+  </script>
+</body>
+</html>

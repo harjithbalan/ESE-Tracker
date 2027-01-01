@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="description" content="Offline mobile-first study tracker for GATE EE and UPSC ESE Electrical 2029." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ESE Tracker</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top App Header -->
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">⚡</span>
+        <div>
+          <h1 class="brand-title">ESE Tracker</h1>
+          <p class="brand-sub">GATE EE &amp; UPSC ESE 2029</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-header-exam" class="exam-pill" type="button" title="Manage exam countdowns">
+          <span id="header-exam-text">Exams</span>
+        </button>
+        <button id="btn-open-settings" class="icon-btn" type="button" aria-label="Settings and Backup" title="Settings &amp; Backup">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- 1. TODAY SCREEN -->
+      <section id="screen-today" class="screen active" aria-labelledby="tab-today">
+        <div class="day-switcher-row">
+          <div class="segmented" role="group" aria-label="Select log day">
+            <button id="btn-day-today" class="seg-btn active" type="button">Today</button>
+            <button id="btn-day-yesterday" class="seg-btn" type="button">Yesterday</button>
+          </div>
+          <span id="today-date-label" class="muted-small"></span>
+        </div>
+        <p class="helper-note">Only today and yesterday can be logged (device local date).</p>
+
+        <!-- Streak Row -->
+        <div class="stats-grid two-col">
+          <div class="card stat-card accent-amber">
+            <span class="stat-label">Current Streak</span>
+            <strong id="stat-current-streak" class="stat-value">0 days</strong>
+            <span id="stat-streak-hint" class="stat-sub">20+ min or 3+ Qs</span>
+          </div>
+          <div class="card stat-card accent-cyan">
+            <span class="stat-label">Longest Streak</span>
+            <strong id="stat-longest-streak" class="stat-value">0 days</strong>
+            <span id="stat-rest-hint" class="stat-sub">Rest: Saturday</span>
+          </div>
+        </div>
+
+        <!-- Planned Topic Card -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <span id="planned-badge" class="pill pill-amber">Planned</span>
+              <h2 id="today-topic-title" class="card-title">Loading...</h2>
+              <p id="today-topic-time" class="muted-small"></p>
+            </div>
+            <button id="btn-mark-done" class="btn btn-done" type="button">Done</button>
+          </div>
+          <p id="today-qualify-status" class="status-line"></p>
+        </div>
+
+        <!-- Study Timer Card -->
+        <div id="timer-card" class="card timer-card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Study Timer</h2>
+              <p class="muted-small">Saved time stays forever unless you delete it.</p>
+            </div>
+            <span id="timer-status-badge" class="pill pill-slate">Paused</span>
+          </div>
+          <div id="timer-display" class="timer-display" aria-live="polite">00:00:00</div>
+          <input id="timer-topic-input" class="input" type="text" placeholder="Session topic (optional)" maxlength="80" />
+          <div class="timer-actions">
+            <button id="btn-timer-toggle" class="btn btn-primary" type="button">Start</button>
+            <button id="btn-timer-save" class="btn btn-emerald" type="button">Save to Today</button>
+            <button id="btn-timer-reset" class="btn btn-ghost" type="button">Reset Clock</button>
+          </div>
+          <div id="today-sessions-wrap" class="sessions-wrap"></div>
+        </div>
+
+        <!-- Manual / Quick Progress Counters -->
+        <div class="card">
+          <h2 class="card-title">Log Progress</h2>
+          <div class="counter-block">
+            <div class="counter-row">
+              <div>
+                <span class="counter-label">Minutes Studied</span>
+                <span id="exact-time-sub" class="muted-small">0m 0s total</span>
+              </div>
+              <div class="stepper">
+                <button id="btn-min-minus" class="step-btn" type="button" aria-label="Subtract 5 minutes">-5</button>
+                <input id="input-minutes" class="step-input" type="number" min="0" max="1440" inputmode="numeric" aria-label="Minutes studied" />
+                <button id="btn-min-plus" class="step-btn" type="button" aria-label="Add 5 minutes">+5</button>
+                <button id="btn-min-plus15" class="step-btn" type="button" aria-label="Add 15 minutes">+15</button>
+              </div>
+            </div>
+
+            <div class="counter-row">
+              <div>
+                <span class="counter-label">Questions Solved</span>
+                <span class="muted-small">3+ questions counts for streak</span>
+              </div>
+              <div class="stepper">
+                <button id="btn-q-minus" class="step-btn" type="button" aria-label="Subtract 1 question">-1</button>
+                <input id="input-questions" class="step-input" type="number" min="0" max="999" inputmode="numeric" aria-label="Questions solved" />
+                <button id="btn-q-plus" class="step-btn" type="button" aria-label="Add 1 question">+1</button>
+                <button id="btn-q-plus5" class="step-btn" type="button" aria-label="Add 5 questions">+5</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Exam Countdowns Card -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Exam Countdowns</h2>
+            <button id="btn-today-add-exam" class="btn btn-small btn-ghost" type="button">+ Add Exam</button>
+          </div>
+          <div id="today-exams-list" class="exam-list"></div>
+        </div>
+      </section>
+
+      <!-- 2. PLAN SCREEN -->
+      <section id="screen-plan" class="screen" aria-labelledby="tab-plan">
+        <div class="card">
+          <h2 id="plan-form-title" class="card-title">Add Study Plan Item</h2>
+          <form id="form-plan" class="stack-form">
+            <input type="hidden" id="plan-edit-id" value="" />
+            <div class="form-row two-col">
+              <label class="field">
+                <span>Date</span>
+                <input id="plan-date" class="input" type="date" required />
+              </label>
+              <label class="field">
+                <span>Time</span>
+                <input id="plan-time" class="input" type="text" placeholder="e.g. 6:00-7:00" maxlength="40" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Topic</span>
+              <input id="plan-topic" class="input" type="text" placeholder="e.g. Thevenin's theorem" maxlength="120" required />
+            </label>
+            <label class="checkbox-row">
+              <input id="plan-is-rest" type="checkbox" />
+              <span>Mark as Rest Day</span>
+            </label>
+            <div class="form-actions">
+              <button id="btn-plan-submit" class="btn btn-primary" type="submit">Add to Plan</button>
+              <button id="btn-plan-cancel" class="btn btn-ghost hidden" type="button">Cancel Edit</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="section-head">
+          <h2 class="section-title">Schedule</h2>
+          <span id="plan-count-label" class="muted-small"></span>
+        </div>
+        <div id="plan-list" class="list-stack"></div>
+      </section>
+
+      <!-- 3. SYLLABUS SCREEN -->
+      <section id="screen-syllabus" class="screen" aria-labelledby="tab-syllabus">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Syllabus Progress</h2>
+              <p id="syllabus-summary-text" class="muted-small"></p>
+            </div>
+          </div>
+          <div class="progress-track">
+            <div id="syllabus-progress-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <form id="form-add-subject" class="inline-form">
+            <input id="input-new-subject" class="input" type="text" placeholder="Add new subject..." maxlength="80" required />
+            <button class="btn btn-primary" type="submit">Add</button>
+          </form>
+        </div>
+
+        <div id="syllabus-list" class="list-stack"></div>
+      </section>
+
+      <!-- 4. MISTAKES SCREEN -->
+      <section id="screen-mistakes" class="screen" aria-labelledby="tab-mistakes">
+        <div class="card">
+          <h2 class="card-title">Log a Mistake</h2>
+          <form id="form-mistake" class="stack-form">
+            <label class="field">
+              <span>Wrong Question</span>
+              <input id="mistake-question" class="input" type="text" placeholder="e.g. GATE 2019 Q14 - Nodal with dependent source" maxlength="160" required />
+            </label>
+            <div class="form-row two-col">
+              <label class="field">
+                <span>Topic</span>
+                <input id="mistake-topic" class="input" type="text" placeholder="e.g. Circuits - Nodal" maxlength="80" required />
+              </label>
+              <label class="field">
+                <span>Reason</span>
+                <input id="mistake-reason" class="input" type="text" placeholder="e.g. Sign error in KCL" maxlength="100" required />
+              </label>
+            </div>
+            <button class="btn btn-primary" type="submit">Save Mistake</button>
+          </form>
+        </div>
+
+        <div class="section-head">
+          <div class="segmented" role="group" aria-label="Filter mistakes">
+            <button class="seg-btn active" data-mistake-filter="all" type="button">All</button>
+            <button class="seg-btn" data-mistake-filter="pending" type="button">To Redo</button>
+            <button class="seg-btn" data-mistake-filter="redone" type="button">Redone</button>
+          </div>
+          <span id="mistakes-count-label" class="muted-small"></span>
+        </div>
+        <div id="mistakes-list" class="list-stack"></div>
+      </section>
+
+      <!-- 5. PROGRESS SCREEN -->
+      <section id="screen-progress" class="screen" aria-labelledby="tab-progress">
+        <div class="stats-grid three-col">
+          <div class="card stat-card">
+            <span class="stat-label">Total Study</span>
+            <strong id="prog-total-hours" class="stat-value">0h 0m</strong>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Questions</span>
+            <strong id="prog-total-questions" class="stat-value">0</strong>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Active Days</span>
+            <strong id="prog-active-days" class="stat-value">0</strong>
+          </div>
+        </div>
+
+        <!-- Calendar Heatmap -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Study Heatmap (Last 12 Weeks)</h2>
+          </div>
+          <div id="heatmap-grid" class="heatmap-grid" aria-label="12-week study activity heatmap"></div>
+          <div class="heatmap-legend">
+            <span class="muted-small">Less</span>
+            <span class="heat-cell level-0"></span>
+            <span class="heat-cell level-1"></span>
+            <span class="heat-cell level-2"></span>
+            <span class="heat-cell level-3"></span>
+            <span class="heat-cell level-rest" title="Rest Day"></span>
+            <span class="muted-small">Qualified / Rest</span>
+          </div>
+          <p id="heatmap-detail" class="muted-small heatmap-detail">Tap any square to see that day's study time.</p>
+        </div>
+
+        <!-- Weekly Study Hours -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Last 7 Days Study Hours</h2>
+            <span id="weekly-hours-total" class="pill pill-cyan">0.0 hrs</span>
+          </div>
+          <div id="weekly-chart" class="weekly-chart"></div>
+        </div>
+
+        <!-- Test Scores -->
+        <div class="card">
+          <h2 class="card-title">Test Scores</h2>
+          <form id="form-test" class="stack-form">
+            <div class="form-row two-col">
+              <label class="field">
+                <span>Test Name</span>
+                <input id="test-title" class="input" type="text" placeholder="e.g. Circuits Self Test 1" maxlength="80" required />
+              </label>
+              <label class="field">
+                <span>Date</span>
+                <input id="test-date" class="input" type="date" required />
+              </label>
+            </div>
+            <div class="form-row two-col">
+              <label class="field">
+                <span>Score</span>
+                <input id="test-score" class="input" type="number" step="0.5" min="0" placeholder="e.g. 22" required />
+              </label>
+              <label class="field">
+                <span>Out Of</span>
+                <input id="test-max" class="input" type="number" step="0.5" min="1" placeholder="e.g. 25" required />
+              </label>
+            </div>
+            <button class="btn btn-primary" type="submit">Add Test Score</button>
+          </form>
+          <div id="tests-list" class="list-stack" style="margin-top: 12px;"></div>
+        </div>
+
+        <!-- Permanent Daily Study Time History -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Daily Study Time Log</h2>
+              <p class="muted-small">Kept permanently until you explicitly delete an entry.</p>
+            </div>
+          </div>
+          <div id="daily-log-history" class="list-stack"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="bottom-nav" aria-label="Primary navigation">
+      <button id="tab-today" class="nav-btn active" data-screen="today" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <polyline points="12 7 12 12 15 14"></polyline>
+        </svg>
+        <span>Today</span>
+      </button>
+      <button id="tab-plan" class="nav-btn" data-screen="plan" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+        </svg>
+        <span>Plan</span>
+      </button>
+      <button id="tab-syllabus" class="nav-btn" data-screen="syllabus" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+        </svg>
+        <span>Syllabus</span>
+      </button>
+      <button id="tab-mistakes" class="nav-btn" data-screen="mistakes" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+          <line x1="12" y1="9" x2="12" y2="13"></line>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+        <span>Mistakes</span>
+      </button>
+      <button id="tab-progress" class="nav-btn" data-screen="progress" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="20" x2="18" y2="10"></line>
+          <line x1="12" y1="20" x2="12" y2="4"></line>
+          <line x1="6" y1="20" x2="6" y2="14"></line>
+        </svg>
+        <span>Progress</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Settings, Exams & Backup Modal -->
+  <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-sheet">
+      <div class="card-head">
+        <h2 id="settings-modal-title" class="card-title">Settings &amp; Backup</h2>
+        <button id="btn-close-settings" class="icon-btn" type="button" aria-label="Close settings">&times;</button>
+      </div>
+
+      <div class="modal-section">
+        <h3 class="subsection-title">Rest Days (Neither add nor break streak)</h3>
+        <div id="rest-days-picker" class="weekday-picker"></div>
+      </div>
+
+      <div class="modal-section">
+        <h3 class="subsection-title">Exam Countdowns</h3>
+        <form id="form-exam" class="stack-form">
+          <div class="form-row two-col">
+            <input id="exam-name" class="input" type="text" placeholder="Exam name (e.g. GATE EE 2029)" maxlength="60" required />
+            <input id="exam-date" class="input" type="date" required />
+          </div>
+          <button class="btn btn-primary" type="submit">Add Exam Date</button>
+        </form>
+        <div id="settings-exams-list" class="list-stack" style="margin-top: 10px;"></div>
+      </div>
+
+      <div class="modal-section">
+        <h3 class="subsection-title">Backup &amp; Restore</h3>
+        <div class="form-actions">
+          <button id="btn-export-data" class="btn btn-cyan" type="button">Export Backup (.json)</button>
+          <label class="btn btn-ghost file-btn">
+            Import Backup (.json)
+            <input id="input-import-data" type="file" accept=".json,application/json" hidden />
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-section danger-zone">
+        <h3 class="subsection-title">Delete All Data</h3>
+        <p class="muted-small">Your study logs are never deleted automatically. Use this only if you want to erase everything and reset.</p>
+        <button id="btn-clear-all-data" class="btn btn-danger" type="button">Delete All Saved Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Move Plan Date Modal -->
+  <div id="modal-move-plan" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="move-modal-title">
+    <div class="modal-sheet small-sheet">
+      <div class="card-head">
+        <h2 id="move-modal-title" class="card-title">Move Topic</h2>
+        <button id="btn-close-move" class="icon-btn" type="button" aria-label="Close">&times;</button>
+      </div>
+      <p id="move-topic-label" class="muted-small"></p>
+      <form id="form-move-plan" class="stack-form" style="margin-top: 10px;">
+        <input type="hidden" id="move-plan-id" value="" />
+        <label class="field">
+          <span>New Date</span>
+          <input id="move-plan-date" class="input" type="date" required />
+        </label>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Move to Date</button>
+          <button id="btn-move-plus1" class="btn btn-ghost" type="button">+1 Day</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script defer src="./js/streak.js"></script>
+  <script defer src="./js/storage.js"></script>
+  <script defer src="./js/app.js"></script>
+</body>
+</html>
